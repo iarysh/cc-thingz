@@ -2,7 +2,7 @@
 # launch revdiff for plan file review via terminal overlay.
 # usage: launch-plan-review.sh <plan-file-path>
 # output: annotations from revdiff stdout (empty if no annotations)
-# supports: agterm, tmux, zellij, herdr, orca, kitty, wezterm/kaku, cmux, ghostty, iTerm2, emacs vterm
+# supports: agterm, tmux, zellij, herdr, orca, kitty, wezterm/kaku, cmux, ghostty, iTerm2, emacs vterm, JetBrains Air
 
 set -euo pipefail
 
@@ -500,5 +500,38 @@ LAUNCHER
     exit 0
 fi
 
-echo "error: no overlay terminal available (requires agterm, tmux, zellij, herdr, orca, kitty, wezterm, kaku, cmux, ghostty, iTerm2, or emacs vterm)" >&2
+# jetbrains air: open revdiff in an IDE terminal tab via `air-ide terminal run`.
+# the tab runs the command only after the user presses Enter in it, and air-ide does
+# not wait, so block on a sentinel file. poll the request state too, so a closed or
+# declined tab does not block forever. air-ide limits: title <= 40 chars, command
+# <= 400 chars, no two spaces in a row. the tab stays open after revdiff exits:
+# air-ide cannot close a tab, and `exit` in the command does not close it
+# (https://youtrack.jetbrains.com/issue/IJPL-262285).
+if [ -n "${AIR_SESSION_ID:-}" ] && command -v air-ide >/dev/null 2>&1; then
+    SENTINEL=$(mktemp "$TMPBASE/plan-review-done-XXXXXX")
+    rm -f "$SENTINEL"
+    trap 'rm -f "$OUTPUT_FILE" "$SENTINEL"' EXIT
+
+    AIR_TITLE="${OVERLAY_TITLE:0:40}"
+    AIR_REASON="Press Enter to review the plan in revdiff. Quit revdiff to send your annotations to Claude."
+    AIR_OUT=$(air-ide terminal run --title "$AIR_TITLE" --reason "$AIR_REASON" \
+        "$REVDIFF_CMD; touch $(sq "$SENTINEL")" 2>&1 || true)
+    AIR_REQ=$(printf '%s\n' "$AIR_OUT" | sed -n 's/^request: *//p' | head -n 1)
+    if [ -z "$AIR_REQ" ]; then
+        echo "error: air-ide terminal run failed: $AIR_OUT" >&2
+        exit 1
+    fi
+
+    while [ ! -f "$SENTINEL" ]; do
+        sleep 1
+        AIR_STATE=$(air-ide terminal request "$AIR_REQ" 2>/dev/null | cut -f2 || true)
+        case "$AIR_STATE" in
+            CANCELLED|FAILED) break ;;
+        esac
+    done
+    cat "$OUTPUT_FILE"
+    exit 0
+fi
+
+echo "error: no overlay terminal available (requires agterm, tmux, zellij, herdr, orca, kitty, wezterm, kaku, cmux, ghostty, iTerm2, emacs vterm, or JetBrains Air)" >&2
 exit 1

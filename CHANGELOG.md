@@ -4,6 +4,12 @@ This repo ships independent Claude Code plugins. Version headings use values fro
 
 Entries are sorted by plugin version date, newest first.
 
+## planning v3.13.0 - 2026-12-18
+
+### New Features
+
+- plan-review overlay: add a JetBrains Air terminal backend to `launch-plan-review.sh`. Air runs the agent in the IDE's JediTerm terminal, which had no matching branch, so the `ExitPlanMode` hook and `/planning:make` interactive review fell through to "no overlay terminal available" even with revdiff installed. The new branch runs when `AIR_SESSION_ID` is set and `air-ide` is on PATH, and only after every other backend, so tmux or another multiplexer inside Air keeps its own overlay. It opens revdiff in a new IDE terminal tab with `air-ide terminal run`, and blocks on a sentinel file until revdiff exits. Air starts the command only after the user presses Enter in the tab, and `air-ide` does not wait for it, so the launcher also polls `air-ide terminal request` and stops waiting when the user closes or declines the tab
+
 ## release-tools v2.0.10 - 2026-12-15
 
 ### Bug Fixes

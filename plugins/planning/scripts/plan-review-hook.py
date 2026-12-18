@@ -13,7 +13,7 @@ returns PreToolUse hook JSON response with permissionDecision:
 requirements:
   - revdiff (preferred) or $EDITOR (fallback)
   - revdiff path: agterm, tmux, zellij, herdr, orca, kitty, wezterm, kaku,
-    cmux, ghostty, iTerm2, or emacs vterm
+    cmux, ghostty, iTerm2, emacs vterm, or JetBrains Air
   - $EDITOR fallback (plan-annotate.py): agterm, tmux, kitty, or wezterm
 """
 
